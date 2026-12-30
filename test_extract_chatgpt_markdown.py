@@ -1744,3 +1744,83 @@ def test_iter_conversation_files_sorts_split_exports_and_skips_directories(
         "conversations-2.json",
         "conversations-10.json",
     ]
+def test_write_markdown_files_rejects_empty_search_string(tmp_path: Path) -> None:
+    # Given
+    export_dir = tmp_path / "Conversations"
+    output_dir = tmp_path / "out"
+    write_export(
+        export_dir,
+        [minimal_conversation(message("leaf", "user", SEARCH_STRING, parent="root"))],
+    )
+
+    # When / Then
+    with pytest.raises(ValueError, match="--all"):
+        write_markdown_files(
+            conversations_folder=export_dir,
+            output_folder=output_dir,
+            search_string="",
+            ignore_case=False,
+        )
+    assert not output_dir.exists()
+
+
+def test_main_rejects_empty_search_string(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given
+    export_dir = tmp_path / "Conversations"
+    output_dir = tmp_path / "out"
+    write_export(
+        export_dir,
+        [minimal_conversation(message("leaf", "user", SEARCH_STRING, parent="root"))],
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "extract_chatgpt_markdown.py",
+            str(export_dir),
+            "",
+            str(output_dir),
+        ],
+    )
+
+    # When
+    exit_code = main()
+
+    # Then
+    assert exit_code == 1
+    assert "search_string must not be empty" in capsys.readouterr().err
+    assert not output_dir.exists()
+
+
+def test_main_rejects_positional_and_named_output_folders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given
+    export_dir = tmp_path / "Conversations"
+    positional_dir = tmp_path / "positional"
+    named_dir = tmp_path / "named"
+    write_export(
+        export_dir,
+        [minimal_conversation(message("leaf", "user", SEARCH_STRING, parent="root"))],
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "extract_chatgpt_markdown.py",
+            str(export_dir),
+            SEARCH_STRING,
+            str(positional_dir),
+            "--output-folder",
+            str(named_dir),
+        ],
+    )
+
+    # When
+    exit_code = main()
+
+    # Then
+    assert exit_code == 1
+    assert "not both" in capsys.readouterr().err
+    assert not positional_dir.exists()
+    assert not named_dir.exists()
