@@ -973,9 +973,11 @@ def normalized_timestamp(value: object) -> float | None:
     if not isinstance(value, (int, float)):
         return None
     timestamp = float(value)
-    if timestamp > 1_000_000_000_000_000:
+    if timestamp > 100_000_000_000_000_000:
         return timestamp / 1_000_000_000
-    if timestamp > 1_000_000_000_000:
+    if timestamp > 100_000_000_000_000:
+        return timestamp / 1_000_000
+    if timestamp > 100_000_000_000:
         return timestamp / 1000
     return timestamp
 
