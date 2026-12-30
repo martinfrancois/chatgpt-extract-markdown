@@ -1882,8 +1882,10 @@ def write_markdown_files(
     conversations_folder = conversations_folder.expanduser().resolve()
     output_folder = output_folder.expanduser().resolve()
 
-    if not export_all and search_string is None:
-        raise ValueError("search_string is required unless export_all is true")
+    if not export_all and not search_string:
+        raise ValueError(
+            "search_string is required unless export_all is true; use --all to export every branch"
+        )
 
     validate_conversations_folder(conversations_folder)
     conversation_files = iter_conversation_files(conversations_folder)
@@ -1966,6 +1968,18 @@ def main() -> int:
             print(validation_summary(report))
             return 0
         output_mode = output_mode_from_arg(args.output_mode)
+        if args.output_folder is not None and args.named_output_folder is not None:
+            print(
+                "error: pass either positional output_folder or --output-folder, not both",
+                file=sys.stderr,
+            )
+            return 1
+        if args.search_string == "":
+            print(
+                "error: search_string must not be empty; use --all to export every branch",
+                file=sys.stderr,
+            )
+            return 1
         output_folder = output_folder_from_args(args)
         if args.all:
             if args.search_string is not None or args.output_folder is not None:
