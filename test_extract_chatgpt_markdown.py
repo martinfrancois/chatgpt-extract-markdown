@@ -1716,3 +1716,31 @@ def test_main_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Then
     assert exit_code == 0
+
+
+def test_iter_conversation_files_sorts_split_exports_and_skips_directories(
+    tmp_path: Path,
+) -> None:
+    # Given
+    export_dir = tmp_path / "Conversations"
+    export_dir.mkdir()
+    for name in (
+        "conversations-10.json",
+        "conversations-2.json",
+        "conversations-1.json",
+        "conversations-000.json",
+    ):
+        (export_dir / name).write_text("[]", encoding="utf-8")
+    (export_dir / "conversations-backup.json").mkdir()
+    (export_dir / "conversations.json").mkdir()
+
+    # When
+    files = iter_conversation_files(export_dir)
+
+    # Then
+    assert [path.name for path in files] == [
+        "conversations-000.json",
+        "conversations-1.json",
+        "conversations-2.json",
+        "conversations-10.json",
+    ]

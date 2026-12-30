@@ -271,10 +271,20 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def conversation_file_sort_key(path: Path) -> tuple[int, int, str]:
+    match = re.fullmatch(r"conversations-(\d+)\.json", path.name)
+    if match is not None:
+        return (0, int(match.group(1)), path.name)
+    return (1, 0, path.name)
+
+
 def iter_conversation_files(folder: Path) -> list[Path]:
-    files = sorted(folder.glob("conversations-*.json"))
+    files = sorted(
+        (path for path in folder.glob("conversations-*.json") if path.is_file()),
+        key=conversation_file_sort_key,
+    )
     single_file = folder / "conversations.json"
-    if single_file.exists():
+    if single_file.is_file():
         files.insert(0, single_file)
     return files
 
