@@ -453,11 +453,13 @@ def validate_private_use_markers(
     remaining = normalize_known_private_use_glyphs(
         remove_known_private_use_marker_forms(text)
     )
-    if PRIVATE_USE_MARKER_RE.search(remaining) is not None:
+    glyphs = sorted(set(PRIVATE_USE_MARKER_RE.findall(remaining)))
+    if glyphs:
+        codes = ", ".join(f"U+{ord(glyph):04X}" for glyph in glyphs)
         report.add_issue(
             source_file,
             "malformed_marker",
-            "Text contains private-use marker glyphs that do not match a known marker form.",
+            f"Text contains private-use marker glyphs that do not match a known marker form: {codes}.",
             conversation_index=conversation_index,
             conversation_id=conversation_id,
             node_id=node_id,

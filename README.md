@@ -165,7 +165,7 @@ python extract_chatgpt_markdown.py \
 - Validation runs before every conversion.
 - `--validate-only` validates all conversation JSON files in the input folder without writing Markdown.
 - Unknown export shapes are treated as errors instead of being converted silently.
-- Known private-use glyphs are converted explicitly; unknown private-use glyphs remain validation errors so new export artifacts cannot slip through silently.
+- Known private-use glyphs are converted explicitly; unknown private-use glyphs remain validation errors that list their code points, so new export artifacts cannot slip through silently.
 - After conversion, generated Markdown is checked for raw ChatGPT marker glyphs, unclosed code fences, reasoning leakage into normal files, and output-mode mismatches.
 - Search-mode output is also checked for missing `[MATCH]` markers.
 - Paired metadata is checked when `--output-mode both` is used.
