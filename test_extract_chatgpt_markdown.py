@@ -8,6 +8,7 @@ from extract_chatgpt_markdown import (
     ExportValidationError,
     entity_marker_replacement,
     ValidationReport,
+    validate_private_use_markers,
     active_markdown_fence,
     as_string_keyed_dict,
     branch_timestamp_value,
@@ -2012,3 +2013,15 @@ def test_blank_fields_do_not_expose_metadata() -> None:
     assert message_to_markdown({"content": {"text": " ", "name": "example"}}) == ""
     code = {"content_type": "code", "text": "", "parts": [{"direction": "in"}]}
     assert message_to_markdown({"content": code}) == ""
+
+
+def test_malformed_marker_lists_unique_code_points_in_order() -> None:
+    report = ValidationReport()
+    validate_private_use_markers(
+        "Private \ue999\ue998 words\ue999", Path("synthetic.json"), report, 0, "example", "node", "message"
+    )
+    assert len(report.issues) == 1
+    assert "U+E998, U+E999" in report.issues[0].detail
+    assert report.issues[0].detail.count("U+E999") == 1
+    assert "Private" not in report.issues[0].detail
+    assert "words" not in report.issues[0].detail
