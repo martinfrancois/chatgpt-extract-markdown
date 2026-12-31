@@ -367,6 +367,8 @@ def test_all_mode_exports_every_branch_without_requiring_match_markers(
         ("reasoning", 0, 1),
     ],
 )
+
+
 def test_write_markdown_files_honors_output_mode(
     tmp_path: Path,
     output_mode: str,
@@ -405,6 +407,8 @@ def test_write_markdown_files_honors_output_mode(
         ("reasoning", [True]),
     ],
 )
+
+
 def test_output_mode_reasoning_flags_are_explicit(
     output_mode: str, expected: list[bool]
 ) -> None:
@@ -492,6 +496,8 @@ def test_validate_conversations_folder_accepts_known_private_use_glyphs(
         (["not an object"], "conversation_shape"),
     ],
 )
+
+
 def test_validate_conversations_folder_fails_for_invalid_top_level_shapes(
     tmp_path: Path, payload: object, expected_code: str
 ) -> None:
@@ -805,6 +811,8 @@ def test_validate_conversations_folder_fails_for_invalid_json(tmp_path: Path) ->
         ),
     ],
 )
+
+
 def test_validate_conversations_folder_fails_loudly_for_unknown_or_bad_shapes(
     tmp_path: Path, conversation: dict[str, object], expected_code: str
 ) -> None:
@@ -830,6 +838,8 @@ def test_validate_conversations_folder_fails_loudly_for_unknown_or_bad_shapes(
         ("invalid", None),
     ],
 )
+
+
 def test_as_string_keyed_dict_validates_shapes(
     value: object, expected: dict[str, object] | None
 ) -> None:
@@ -850,6 +860,8 @@ def test_as_string_keyed_dict_validates_shapes(
         ("Alpha", "alpha", False, False),
     ],
 )
+
+
 def test_contains_honors_case_sensitivity(
     haystack: str, needle: str, ignore_case: bool, expected: bool
 ) -> None:
@@ -870,6 +882,8 @@ def test_contains_honors_case_sensitivity(
         ("!!!", "fallback", "fallback"),
     ],
 )
+
+
 def test_safe_filename_part_normalizes_values(
     value: str, fallback: str, expected: str
 ) -> None:
@@ -911,6 +925,8 @@ def test_string_iteration_escaping_and_unique_paths(tmp_path: Path) -> None:
         (float("inf"), "inf"),
     ],
 )
+
+
 def test_timestamp_to_iso_handles_units_and_invalid_values(
     value: object, expected_prefix: str
 ) -> None:
@@ -936,6 +952,8 @@ def test_timestamp_to_iso_handles_units_and_invalid_values(
         (float("inf"), "0000-00-00T00-00-00.000000Z"),
     ],
 )
+
+
 def test_timestamp_for_filename_handles_units_and_invalid_values(
     value: object, expected: str
 ) -> None:
@@ -995,6 +1013,8 @@ def test_branch_timestamp_prefers_leaf_update_then_create_then_conversation() ->
         ("I use C# for issue #123.\n# Real heading\n", "I use C# for issue #123.\n### Real heading\n"),
     ],
 )
+
+
 def test_markdown_heading_demotions_preserve_code_and_hash_edges(
     source: str, expected: str
 ) -> None:
@@ -1017,6 +1037,8 @@ def test_markdown_heading_demotions_preserve_code_and_hash_edges(
         ("# Heading\nThis is prose.\n", False),
     ],
 )
+
+
 def test_raw_code_detection_handles_common_cases(source: str, expected: bool) -> None:
     # Given
     text = source
@@ -1081,6 +1103,8 @@ def citation_message() -> dict[str, object]:
         (12, "12"),
     ],
 )
+
+
 def test_render_part_handles_common_export_shapes(part: object, expected: str) -> None:
     # Given
     export_part = part
@@ -1102,6 +1126,8 @@ def test_render_part_handles_common_export_shapes(part: object, expected: str) -
         ({"content": {"content_type": "text", "other": ["fallback"]}}, "fallback"),
     ],
 )
+
+
 def test_message_to_markdown_handles_text_content_shapes(
     payload: dict[str, object], expected: str
 ) -> None:
@@ -1209,6 +1235,8 @@ def test_code_messages_and_marker_cleanup_render_readably() -> None:
         ),
     ],
 )
+
+
 def test_clean_markdown_link_urls_removes_tracking_outside_code(
     source: str, expected: str
 ) -> None:
@@ -1285,6 +1313,8 @@ def test_graph_and_branch_rendering_skip_invalid_hidden_and_empty_nodes(tmp_path
         ("~~~sh\necho closed\n~~~~\n", False),
     ],
 )
+
+
 def test_markdown_output_helper_detects_unclosed_fences(
     source: str, expected: bool
 ) -> None:
@@ -1306,6 +1336,8 @@ def test_markdown_output_helper_detects_unclosed_fences(
         ("```py\nprint('ok')\n```\n", "```py\nprint('ok')\n```\n"),
     ],
 )
+
+
 def test_close_unclosed_markdown_fence_closes_message_boundary(
     source: str, expected: str
 ) -> None:
@@ -1365,6 +1397,8 @@ def test_render_branch_markdown_closes_unclosed_message_fence_before_next_header
         ("Missing", ""),
     ],
 )
+
+
 def test_output_file_metadata_finds_expected_header_lines(
     label: str, expected: str
 ) -> None:
@@ -1402,6 +1436,8 @@ def test_validate_markdown_output_files_accepts_valid_normal_reasoning_pair(
         ("reasoning", "unexpected normal file for reasoning output mode"),
     ],
 )
+
+
 def test_validate_markdown_output_files_rejects_wrong_output_mode_files(
     tmp_path: Path, output_mode: str, expected_message: str
 ) -> None:
@@ -1460,6 +1496,8 @@ def test_validate_markdown_output_files_can_skip_match_requirement(
         ("missing_pair", "missing paired reasoning file"),
     ],
 )
+
+
 def test_validate_markdown_output_files_fails_for_bad_outputs(
     tmp_path: Path, case: str, expected_message: str
 ) -> None:
@@ -1526,6 +1564,8 @@ def test_validation_error_summary_limits_long_issue_lists(tmp_path: Path) -> Non
         ("empty", True),
     ],
 )
+
+
 def test_write_markdown_files_reports_missing_input_errors(
     tmp_path: Path, folder_name: str, create_folder: bool
 ) -> None:
@@ -1551,6 +1591,8 @@ def test_write_markdown_files_reports_missing_input_errors(
         ({"id": "one"}, [{"id": "one"}]),
     ],
 )
+
+
 def test_load_conversations_handles_invalid_and_single_shapes(
     tmp_path: Path, payload: object, expected: list[dict[str, object]]
 ) -> None:
@@ -1637,6 +1679,8 @@ def test_main_validate_only_success(
         ["--all", "ambiguous-output-folder"],
     ],
 )
+
+
 def test_main_all_mode_requires_named_output_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv_suffix: list[str]
 ) -> None:
@@ -1754,6 +1798,8 @@ def test_iter_conversation_files_sorts_split_exports_and_skips_directories(
         "conversations-2.json",
         "conversations-10.json",
     ]
+
+
 def test_write_markdown_files_rejects_empty_search_string(tmp_path: Path) -> None:
     # Given
     export_dir = tmp_path / "Conversations"
@@ -1868,6 +1914,8 @@ def test_synthetic_export_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, c
         ("[]", ""),
     ],
 )
+
+
 def test_entity_payloads(payload: str, expected: str) -> None:
     assert entity_marker_replacement(f"\ue200entity\ue202{payload}\ue201") == expected
 
@@ -1941,3 +1989,26 @@ def test_fence_closes_only_in_its_own_container(text: str) -> None:
 @pytest.mark.parametrize("text", ["> ```text\n> code", "- ```text\n  code", "```inline``` text", "    ```"])
 def test_heading_after_ended_container_is_demoted(text: str) -> None:
     assert demote_markdown_headings(f"{text}\n# Heading") == f"{text}\n### Heading"
+
+
+def test_empty_part_fields_fall_through() -> None:
+    assert render_part({"caption": " ", "asset_pointer": "abc"}) == "[Attachment: abc]"
+    assert render_part({"alt_text": "", "asset_pointer": " ", "file_id": "xyz"}) == "[File: xyz]"
+    assert render_part({"file_id": ""}) == ""
+    assert render_part({"text": " ", "transcript": "Hello"}) == "Hello"
+
+
+def test_blank_code_and_result_fallback() -> None:
+    assert message_to_markdown({"content": {"content_type": "code", "text": "  "}}) == ""
+    assert message_to_markdown({"content": {"text": "", "result": "42"}}) == "42"
+
+
+def test_blank_fields_do_not_expose_metadata() -> None:
+    transcription = {"content_type": "audio_transcription", "text": "", "direction": "in"}
+    assert render_part(transcription) == ""
+    assert render_part({"asset_pointer": "", "metadata": {"source": "example"}}) == ""
+    assert render_part({"caption": None, "title": "Example"}) == "Example"
+    assert message_to_markdown({"content": {"parts": [transcription]}}) == ""
+    assert message_to_markdown({"content": {"text": " ", "name": "example"}}) == ""
+    code = {"content_type": "code", "text": "", "parts": [{"direction": "in"}]}
+    assert message_to_markdown({"content": code}) == ""

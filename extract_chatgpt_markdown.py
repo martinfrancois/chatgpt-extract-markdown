@@ -1469,6 +1469,10 @@ def rendered_parts(parts: list[object]) -> list[str]:
     return rendered
 
 
+PART_TEXT_KEYS: tuple[str, ...] = ("text", "transcript", "caption", "alt_text")
+PART_DISPLAY_KEYS: tuple[str, ...] = (*PART_TEXT_KEYS, "asset_pointer", "file_id")
+
+
 def render_part(part: object) -> str:
     if part is None:
         return ""
@@ -1476,16 +1480,19 @@ def render_part(part: object) -> str:
         return part
     part_dict = as_string_keyed_dict(part)
     if part_dict is not None:
-        for key in ("text", "transcript", "caption", "alt_text"):
+        for key in PART_TEXT_KEYS:
             value = part_dict.get(key)
-            if isinstance(value, str):
+            if isinstance(value, str) and value.strip():
                 return value
         asset_pointer = part_dict.get("asset_pointer")
-        if isinstance(asset_pointer, str):
+        if isinstance(asset_pointer, str) and asset_pointer.strip():
             return f"[Attachment: {asset_pointer}]"
         file_id = part_dict.get("file_id")
-        if isinstance(file_id, str):
+        if isinstance(file_id, str) and file_id.strip():
             return f"[File: {file_id}]"
+        # Blank display fields mean there is nothing to show, so don't fall back to metadata.
+        if any(isinstance(part_dict.get(key), str) for key in PART_DISPLAY_KEYS):
+            return ""
         return "\n".join(strings_from_mapping(part_dict, {"content_type"}))
     if isinstance(part, list):
         return "\n".join(render_part(item) for item in part).strip()
@@ -1542,6 +1549,8 @@ def message_to_markdown(message: dict[str, object]) -> str:
         if not isinstance(text, str) and isinstance(parts, list):
             text = "\n".join(render_part(part) for part in parts)
         if isinstance(text, str):
+            if not text.strip():
+                return ""
             return prepare_message_body(
                 fenced_block(text, str(content.get("language") or "")).strip(),
                 message,
@@ -1556,8 +1565,10 @@ def message_to_markdown(message: dict[str, object]) -> str:
 
     for key in ("text", "result"):
         value = content.get(key)
-        if isinstance(value, str):
+        if isinstance(value, str) and value.strip():
             return prepare_message_body(value.strip(), message)
+    if isinstance(content.get("text"), str) or isinstance(content.get("result"), str):
+        return ""
 
     return prepare_message_body(
         "\n".join(strings_from_mapping(content, {"content_type"})).strip(),
