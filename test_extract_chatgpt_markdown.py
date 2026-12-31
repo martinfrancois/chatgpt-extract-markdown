@@ -6,6 +6,7 @@ import pytest
 
 from extract_chatgpt_markdown import (
     ExportValidationError,
+    entity_marker_replacement,
     ValidationReport,
     active_markdown_fence,
     as_string_keyed_dict,
@@ -1850,3 +1851,26 @@ def test_synthetic_export_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, c
     assert len(re.findall(r"^## (?:User|Assistant) - ", text, re.MULTILINE)) == 4
     assert "[REASONING TRACE]" not in text
     assert not re.search(r"[\ue000-\uf8ff]", text)
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ('["type","Two\\n   words","context"]', "Two words"),
+        ('["One  name"]', "One name"),
+        ('{"name":"One"}', "One"),
+        ('{"title":"Two"}', "Two"),
+        ('{"text":"Three"}', "Three"),
+        ('{"label":"Four"}', "Four"),
+        ('"Synthetic   Org"', "Synthetic Org"),
+        ("Some   text", "Some text"),
+        ("", ""),
+        ("[]", ""),
+    ],
+)
+def test_entity_payloads(payload: str, expected: str) -> None:
+    assert entity_marker_replacement(f"\ue200entity\ue202{payload}\ue201") == expected
+
+
+def test_non_entity_marker_has_no_name() -> None:
+    assert entity_marker_replacement("\ue200other\ue202text\ue201") == ""
