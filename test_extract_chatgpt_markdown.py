@@ -1565,7 +1565,7 @@ def test_load_conversations_handles_invalid_and_single_shapes(
 
 
 def test_main_returns_error_for_missing_input(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Given
     missing_dir = tmp_path / "missing"
@@ -1585,10 +1585,11 @@ def test_main_returns_error_for_missing_input(
 
     # Then
     assert exit_code == 1
+    assert "error:" in capsys.readouterr().err
 
 
 def test_main_returns_error_when_extract_args_are_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Given
     export_dir = tmp_path / "Conversations"
@@ -1603,10 +1604,11 @@ def test_main_returns_error_when_extract_args_are_missing(
 
     # Then
     assert exit_code == 1
+    assert "error:" in capsys.readouterr().err
 
 
 def test_main_validate_only_success(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Given
     export_dir = tmp_path / "Conversations"
@@ -1624,6 +1626,7 @@ def test_main_validate_only_success(
 
     # Then
     assert exit_code == 0
+    assert "Export validation passed" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
@@ -1655,7 +1658,7 @@ def test_main_all_mode_requires_named_output_folder(
 
 
 def test_main_all_mode_success_with_named_output_folder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Given
     export_dir = tmp_path / "Conversations"
@@ -1681,9 +1684,12 @@ def test_main_all_mode_success_with_named_output_folder(
     assert exit_code == 0
     assert len(list(output_dir.glob("*.md"))) == 2
     assert not list(output_dir.glob("*-reasoning.md"))
+    stdout = capsys.readouterr().out
+    assert "File list omitted for --all" in stdout
+    assert ".md" not in stdout
 
 
-def test_main_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     # Given
     export_dir = tmp_path / "Conversations"
     output_dir = tmp_path / "out"
@@ -1716,6 +1722,9 @@ def test_main_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Then
     assert exit_code == 0
+    stdout = capsys.readouterr().out
+    paths = list(output_dir.glob("*.md"))
+    assert paths and all(str(path) in stdout for path in paths)
 
 
 def test_iter_conversation_files_sorts_split_exports_and_skips_directories(
@@ -1824,3 +1833,20 @@ def test_main_rejects_positional_and_named_output_folders(
     assert "not both" in capsys.readouterr().err
     assert not positional_dir.exists()
     assert not named_dir.exists()
+
+
+def test_synthetic_export_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    source = Path(__file__).resolve().parent / "examples" / "synthetic-export"
+    monkeypatch.setattr("sys.argv", ["extract", str(source), "--validate-only"])
+    assert main() == 0
+    assert "Export validation passed" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", [
+        "extract", str(source), "--all", "--output-mode", "normal", "--output-folder", str(tmp_path),
+    ])
+    assert main() == 0
+    files = list(tmp_path.glob("*.md"))
+    assert len(files) == 1
+    text = files[0].read_text(encoding="utf-8")
+    assert len(re.findall(r"^## (?:User|Assistant) - ", text, re.MULTILINE)) == 4
+    assert "[REASONING TRACE]" not in text
+    assert not re.search(r"[\ue000-\uf8ff]", text)
