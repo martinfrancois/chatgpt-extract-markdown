@@ -1137,12 +1137,14 @@ def entity_marker_replacement(marker: str) -> str:
     except json.JSONDecodeError:
         return compact_whitespace(payload)
 
+    if isinstance(value, str):
+        return compact_whitespace(value)
     if isinstance(value, list):
         strings = [item for item in value if isinstance(item, str) and item.strip()]
         if len(strings) >= 2:
-            return strings[1].strip()
+            return compact_whitespace(strings[1])
         if strings:
-            return strings[0].strip()
+            return compact_whitespace(strings[0])
     value_dict = as_string_keyed_dict(value)
     if value_dict is not None:
         for key in ("name", "title", "text", "label"):
