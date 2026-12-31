@@ -1894,3 +1894,50 @@ def test_pair_validation_reads_each_file_once(tmp_path: Path, monkeypatch: pytes
     monkeypatch.setattr(Path, "read_text", read_once)
     validate_markdown_output_files(files)
     assert reads == files
+
+
+@pytest.mark.parametrize("prefix", [" ", "  ", "   ", " > ", "  >  ", "   >   ", "> > ", ">\t"])
+def test_demote_indented_atx(prefix: str) -> None:
+    assert demote_markdown_headings(prefix + "# Heading") == prefix + "### Heading"
+
+
+@pytest.mark.parametrize("line", ["    # comment", ">     # comment", ">\t\t# comment"])
+def test_preserve_indented_code_comment(line: str) -> None:
+    assert demote_markdown_headings(line) == line
+
+
+@pytest.mark.parametrize(("opening", "prefix"), [
+    ("```python", ""), ("  ```python", "  "), ("> ```python", "> "), (">\t~~~", ">\t"),
+    ("  > ```python", "  > "), ("- ```python", "  "), ("  - ```python", "    "), ("1. ```python", "   "),
+    ("- > ```python", "  > "), ("> - ```python", ">   "), ("1. Run:\n\n   ```python", "   "),
+])
+def test_code_in_prefixed_fences_stays_unchanged(opening: str, prefix: str) -> None:
+    link = "[a](https://example.com/?utm_source=chatgpt.com)"
+    marker = "~~~" if "~" in opening else "```"
+    block = "\n".join([opening, f"{prefix}# comment", f"{prefix}{link}", f"{prefix}{marker}"])
+
+    assert demote_markdown_headings(f"Text\n\n{block}\n\n# Heading") == f"Text\n\n{block}\n\n### Heading"
+    assert clean_markdown_link_urls(f"{block}\n\n{link}") == f"{block}\n\n[a](https://example.com/)"
+
+
+@pytest.mark.parametrize("text", [
+    "```text\n> ```\n# code\n- ```\n# code\n    ```\n# code\n```",
+    "> ```text\n> > ```\n> # code\n> ```",
+    "- ```text\n\n  > out.txt\n  # code\n  ```",
+    "1. Run:\n\n   ```text\n   # code\n    ```",
+    "1. Run:\n\n    ```text\n   # code\n   ```",
+    "```markdown\n1. Run:\n   ```sh\n   # code\n```",
+    "- - -\n\n  ```text\n # code\n  ```",
+    "<pre>\n  # code\n</pre>\n\nText",
+    "> <pre>one line</pre>\n> <PRE class='x'>\n>   # code\n> </PRE>",
+    "Text\n\n- <pre>\n  # code\n  </pre>",
+    "Text\n\n    <pre>",
+    "Text\n\n- Tag:\n\n    <pre>",
+])
+def test_fence_closes_only_in_its_own_container(text: str) -> None:
+    assert demote_markdown_headings(f"{text}\n# Heading") == f"{text}\n### Heading"
+
+
+@pytest.mark.parametrize("text", ["> ```text\n> code", "- ```text\n  code", "```inline``` text", "    ```"])
+def test_heading_after_ended_container_is_demoted(text: str) -> None:
+    assert demote_markdown_headings(f"{text}\n# Heading") == f"{text}\n### Heading"

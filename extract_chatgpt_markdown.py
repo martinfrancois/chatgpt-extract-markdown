@@ -177,10 +177,14 @@ class ExportValidationError(Exception):
     def __init__(self, report: ValidationReport) -> None:
         self.report: ValidationReport = report
         super().__init__(validation_error_summary(report))
-ATX_HEADING_RE: re.Pattern[str] = re.compile(r"^(#{1,6})([ \t].*)$")
-BLOCKQUOTE_ATX_HEADING_RE: re.Pattern[str] = re.compile(r"^((?:>[ \t]?)+)(#{1,6})([ \t].*)$")
+ATX_HEADING_RE: re.Pattern[str] = re.compile(r"^( {0,3})(#{1,6})([ \t].*)$")
+BLOCKQUOTE_ATX_HEADING_RE: re.Pattern[str] = re.compile(r"^( {0,3}(?:>(?:\t| {0,3}))+)(#{1,6})([ \t].*)$")
 LIST_ATX_HEADING_RE: re.Pattern[str] = re.compile(r"^(\s*(?:[-*+]|\d+[.)])[ \t]+)(#{1,6})([ \t].*)$")
-FENCE_START_RE: re.Pattern[str] = re.compile(r"^([`~]{3,})")
+FENCE_RE: re.Pattern[str] = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+BLOCKQUOTE_MARKER_RE: re.Pattern[str] = re.compile(r" {0,3}> ?")
+LIST_MARKER_RE: re.Pattern[str] = re.compile(r" {0,3}(?:[-*+]|\d{1,9}[.)])(?: {1,4}(?! )| |$)")
+THEMATIC_BREAK_RE: re.Pattern[str] = re.compile(r" {0,3}([-*_])(?: *\1){2,} *$")
+PRE_START_RE: re.Pattern[str] = re.compile(r" {0,3}<pre(?:[\s>]|$)", re.IGNORECASE)
 RAW_CODE_LINE_RE: re.Pattern[str] = re.compile(
     r"""(?x)
     ^\s*(
@@ -1076,13 +1080,12 @@ def is_tracking_query_parameter(key: str) -> bool:
 
 def clean_markdown_link_urls(text: str) -> str:
     lines: list[str] = []
-    active_fence: str | None = None
+    fences = FenceTracker()
 
     for line in text.splitlines(keepends=True):
         content = line.rstrip("\r\n")
         line_ending = line[len(content) :]
-        active_fence, is_fence_marker = update_fence_state(active_fence, content)
-        if active_fence is None and not is_fence_marker:
+        if not fences.is_fenced(content):
             content = MARKDOWN_LINK_RE.sub(
                 lambda match: f"[{match.group(1)}]({clean_url(match.group(2))})",
                 content,
@@ -1288,27 +1291,64 @@ def replace_citation_markers(text: str, message: dict[str, object]) -> str:
     return normalize_known_private_use_glyphs(replaced)
 
 
-def update_fence_state(active_fence: str | None, line: str) -> tuple[str | None, bool]:
-    fence_match = FENCE_START_RE.match(line)
-    if fence_match is None:
-        return active_fence, False
+class FenceTracker:
+    """Follow fenced code blocks line by line, also inside blockquotes and list items."""
 
-    fence = fence_match.group(1)
-    if active_fence is None:
-        return fence, True
-    if fence.startswith(active_fence[0]) and len(fence) >= len(active_fence):
-        return None, True
-    return active_fence, True
+    def __init__(self) -> None:
+        # The open containers from the outside in: a list item as the width of its indentation,
+        # a blockquote as None.
+        self.containers: list[int | None] = []
+        self.marker: str | None = None
+        # The last line without the markers and indentation of its containers.
+        self.content: str = ""
+
+    def is_fenced(self, line: str) -> bool:
+        """Return whether the next line belongs to a fenced code block, as marker or content."""
+        rest = line.expandtabs(4)
+        for depth, width in enumerate(self.containers):
+            if width is None:
+                quote = BLOCKQUOTE_MARKER_RE.match(rest)
+                if quote is not None:
+                    rest = rest[quote.end() :]
+                    continue
+            elif not rest.strip():
+                continue
+            elif not rest[:width].strip():
+                rest = rest[width:]
+                continue
+            # A fence ends with the blockquote or list item that holds it.
+            del self.containers[depth:]
+            self.marker = None
+            break
+
+        if self.marker is None:
+            rest = self.open_containers(rest)
+        self.content = rest
+        fence = FENCE_RE.match(rest)
+        if self.marker is not None:
+            # Text after the fence would make it an opening one, which is content here.
+            if fence is not None and fence.group(1).startswith(self.marker) and not rest[fence.end() :].strip():
+                self.marker = None
+            return True
+        if fence is not None:
+            self.marker = fence.group(1)
+        return fence is not None
+
+    def open_containers(self, rest: str) -> str:
+        while True:
+            quote = BLOCKQUOTE_MARKER_RE.match(rest)
+            opening = quote or LIST_MARKER_RE.match(rest)
+            if opening is None or THEMATIC_BREAK_RE.match(rest):
+                return rest
+            self.containers.append(None if quote else opening.end())
+            rest = rest[opening.end() :]
 
 
 def looks_like_raw_code(text: str) -> bool:
     nonblank_lines: list[str] = []
-    active_fence: str | None = None
+    fences = FenceTracker()
     for line in text.splitlines():
-        active_fence, is_fence_marker = update_fence_state(active_fence, line)
-        if is_fence_marker:
-            continue
-        if active_fence is None and line.strip():
+        if not fences.is_fenced(line) and line.strip():
             nonblank_lines.append(line)
 
     if not nonblank_lines:
@@ -1330,7 +1370,7 @@ def demoted_hashes(hashes: str, levels: int) -> str:
 
 
 def demote_heading_line(content: str, levels: int) -> str:
-    for pattern in (BLOCKQUOTE_ATX_HEADING_RE, LIST_ATX_HEADING_RE):
+    for pattern in (BLOCKQUOTE_ATX_HEADING_RE, LIST_ATX_HEADING_RE, ATX_HEADING_RE):
         match = pattern.match(content)
         if match is not None:
             prefix = match.group(1)
@@ -1338,12 +1378,7 @@ def demote_heading_line(content: str, levels: int) -> str:
             suffix = match.group(3)
             return f"{prefix}{demoted_hashes(hashes, levels)}{suffix}"
 
-    match = ATX_HEADING_RE.match(content)
-    if match is None:
-        return content
-    hashes = match.group(1)
-    suffix = match.group(2)
-    return f"{demoted_hashes(hashes, levels)}{suffix}"
+    return content
 
 
 def demote_markdown_headings(text: str, levels: int = 2) -> str:
@@ -1351,19 +1386,19 @@ def demote_markdown_headings(text: str, levels: int = 2) -> str:
         return text
 
     lines: list[str] = []
-    active_fence: str | None = None
+    fences = FenceTracker()
+    in_pre = False
+    offset = 0
 
     for line in text.splitlines(keepends=True):
         content = line.rstrip("\r\n")
         line_ending = line[len(content) :]
-        active_fence, is_fence_marker = update_fence_state(active_fence, content)
-        if is_fence_marker:
-            lines.append(line)
-            continue
-
-        if active_fence is None:
+        if not fences.is_fenced(content) and not in_pre:
+            in_pre = PRE_START_RE.match(fences.content) is not None and "</pre>" in text[offset:].lower()
             content = demote_heading_line(content, levels)
-
+        if "</pre>" in content.lower():
+            in_pre = False
+        offset += len(line)
         lines.append(f"{content}{line_ending}")
 
     return "".join(lines)
