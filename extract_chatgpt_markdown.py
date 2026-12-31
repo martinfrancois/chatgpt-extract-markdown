@@ -1822,6 +1822,8 @@ def markdown_has_unclosed_fence(text: str) -> bool:
 def output_file_metadata(text: str, label: str) -> str:
     prefix = f"- {label}: "
     for line in text.splitlines():
+        if line == "---":
+            break
         if line.startswith(prefix):
             return line
     return ""
@@ -1833,11 +1835,18 @@ def validate_markdown_output_files(
     output_mode: OutputMode = "both",
 ) -> None:
     issues: list[str] = []
+    written_set = set(written)
+    labels = ("Conversation ID", "Branch", "Leaf node", "Matching message IDs")
+    metadata: dict[Path, dict[str, str]] = {}
     normal_files = [path for path in written if not path.name.endswith("-reasoning.md")]
 
     for path in written:
         is_reasoning_file = path.name.endswith("-reasoning.md")
         text = path.read_text(encoding="utf-8")
+        if output_mode == "both":
+            divider = text.find("\n---\n")
+            header = text[:divider] if divider >= 0 else text
+            metadata[path] = {label: output_file_metadata(header, label) for label in labels}
         if not text.endswith("\n"):
             issues.append(f"{path.name}: missing final newline")
         if PRIVATE_USE_MARKER_RE.search(text) is not None:
@@ -1858,15 +1867,11 @@ def validate_markdown_output_files(
     if output_mode == "both":
         for normal_path in normal_files:
             reasoning_path = reasoning_output_path(normal_path)
-            if reasoning_path not in written:
+            if reasoning_path not in written_set:
                 issues.append(f"{normal_path.name}: missing paired reasoning file")
                 continue
-            normal_text = normal_path.read_text(encoding="utf-8")
-            reasoning_text = reasoning_path.read_text(encoding="utf-8")
-            for label in ("Conversation ID", "Branch", "Leaf node", "Matching message IDs"):
-                if output_file_metadata(normal_text, label) != output_file_metadata(
-                    reasoning_text, label
-                ):
+            for label in labels:
+                if metadata[normal_path][label] != metadata[reasoning_path][label]:
                     issues.append(f"{normal_path.name}: paired reasoning metadata mismatch: {label}")
 
     if issues:

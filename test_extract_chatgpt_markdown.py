@@ -1874,3 +1874,23 @@ def test_entity_payloads(payload: str, expected: str) -> None:
 
 def test_non_entity_marker_has_no_name() -> None:
     assert entity_marker_replacement("\ue200other\ue202text\ue201") == ""
+
+
+def test_metadata_stops_at_header_boundary() -> None:
+    assert output_file_metadata("# Title\n\n---\n- Branch: body", "Branch") == ""
+
+
+def test_pair_validation_reads_each_file_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = write_markdown_validation_pair(
+        tmp_path / "out", base_markdown(reasoning=False), base_markdown(reasoning=True)
+    )
+    reads: list[Path] = []
+    original = Path.read_text
+
+    def read_once(path: Path, *, encoding: str) -> str:
+        reads.append(path)
+        return original(path, encoding=encoding)
+
+    monkeypatch.setattr(Path, "read_text", read_once)
+    validate_markdown_output_files(files)
+    assert reads == files
