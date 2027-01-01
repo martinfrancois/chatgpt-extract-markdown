@@ -1221,6 +1221,25 @@ def test_code_messages_and_marker_cleanup_render_readably() -> None:
 
 
 @pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/search?path=a/b&mode=foo:bar",
+        "https://example.com/page?flag",
+        "https://example.com/page?q=one%20two&v=%2f&v=2#part",
+        "https://example.com/page?",
+    ],
+)
+def test_clean_url_preserves_non_tracking_urls(url: str) -> None:
+    assert clean_url(url) == url
+
+
+@pytest.mark.parametrize("key", ["utm_source", "UTM_campaign", "srsltid"])
+def test_clean_url_removes_tracking_parameters(key: str) -> None:
+    url = f"https://example.com/page?a=1&{key}=x&b=2#part"
+    assert clean_url(url) == "https://example.com/page?a=1&b=2#part"
+
+
+@pytest.mark.parametrize(
     ("source", "expected"),
     [
         (
