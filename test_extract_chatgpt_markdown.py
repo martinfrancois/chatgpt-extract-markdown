@@ -2025,3 +2025,37 @@ def test_malformed_marker_lists_unique_code_points_in_order() -> None:
     assert report.issues[0].detail.count("U+E999") == 1
     assert "Private" not in report.issues[0].detail
     assert "words" not in report.issues[0].detail
+
+
+@pytest.mark.parametrize("kind", ["text", "multimodal_text"])
+def test_search_ignores_content_type(kind: str) -> None:
+    # Given
+    mapping: dict[str, object] = {"node": message("node", "user", "# Visible", content_type=kind)}
+
+    # When
+    metadata = matching_node_ids(mapping, kind, ignore_case=False)
+    heading = matching_node_ids(mapping, "# Visible", ignore_case=False)
+
+    # Then
+    assert metadata == []
+    assert heading == ["node"]
+
+
+def test_search_ignores_unresolved_marker_and_code_language() -> None:
+    # Given
+    mapping: dict[str, object] = {
+        "empty": message("empty", "user", "\ue200cite\ue202turn1search0\ue201"),
+        "code": {"message": {"author": {"role": "user"}, "content": {
+            "content_type": "code", "language": "python", "text": "print(42)"
+        }}},
+    }
+
+    # When
+    marker = matching_node_ids(mapping, "turn1search0", ignore_case=False)
+    language = matching_node_ids(mapping, "python", ignore_case=False)
+    body = matching_node_ids(mapping, "PRINT", ignore_case=True)
+
+    # Then
+    assert marker == []
+    assert language == []
+    assert body == ["code"]

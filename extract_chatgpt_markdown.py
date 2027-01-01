@@ -869,7 +869,7 @@ def iter_strings(value: object) -> Iterable[str]:
 
 
 def message_search_text(message: dict[str, object]) -> str:
-    return "\n".join(iter_strings(message.get("content", {})))
+    return replace_citation_markers(message_body(message, for_search=True), message)
 
 
 def contains(haystack: str, needle: str, ignore_case: bool) -> bool:
@@ -886,7 +886,7 @@ def matching_node_ids(
         message = node_message(mapping, node_id)
         if message is None or not is_user_facing_message(message):
             continue
-        if contains(message_search_text(message), needle, ignore_case):
+        if contains(message_search_text(message), needle, ignore_case) and message_to_markdown(message):
             matches.append(node_id)
     return matches
 
@@ -1538,10 +1538,10 @@ def message_status(message: dict[str, object]) -> str:
     return status if isinstance(status, str) else ""
 
 
-def message_to_markdown(message: dict[str, object]) -> str:
+def message_body(message: dict[str, object], *, for_search: bool = False) -> str:
     content = message_content(message)
     if content is None:
-        return prepare_message_body(render_part(message.get("content")).strip(), message)
+        return render_part(message.get("content")).strip()
 
     content_type = content.get("content_type")
     parts = content.get("parts")
@@ -1553,29 +1553,27 @@ def message_to_markdown(message: dict[str, object]) -> str:
         if isinstance(text, str):
             if not text.strip():
                 return ""
-            return prepare_message_body(
-                fenced_block(text, str(content.get("language") or "")).strip(),
-                message,
-            )
+            return text if for_search else fenced_block(text, str(content.get("language") or "")).strip()
 
     if isinstance(parts, list):
-        body = "\n\n".join(rendered_parts(parts))
-        return prepare_message_body(body, message)
+        return "\n\n".join(rendered_parts(parts))
 
     if isinstance(parts, str):
-        return prepare_message_body(parts.strip(), message)
+        return parts.strip()
 
     for key in ("text", "result"):
         value = content.get(key)
         if isinstance(value, str) and value.strip():
-            return prepare_message_body(value.strip(), message)
+            return value.strip()
     if isinstance(content.get("text"), str) or isinstance(content.get("result"), str):
         return ""
 
-    return prepare_message_body(
-        "\n".join(strings_from_mapping(content, {"content_type"})).strip(),
-        message,
-    )
+    excluded = {"content_type", "language"} if for_search else {"content_type"}
+    return "\n".join(strings_from_mapping(content, excluded)).strip()
+
+
+def message_to_markdown(message: dict[str, object]) -> str:
+    return prepare_message_body(message_body(message), message)
 
 
 def role_label(message: dict[str, object]) -> str:
