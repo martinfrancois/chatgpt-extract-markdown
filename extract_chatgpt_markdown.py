@@ -107,9 +107,11 @@ ALT_TERMINATED_CHATGPT_MARKER_RE: re.Pattern[str] = re.compile(
     r"\ue200(?P<kind>[^\s\ue201\ue202\ue20b]+)"
     r"(?P<payload>(?:\ue202[^\ue200\ue201\ue20b]*)+)\ue20b"
 )
+_TRAILING_PUNCTUATION = r"[.,;:!?)\]\"'*]+"
 TRUNCATED_CHATGPT_MARKER_RE: re.Pattern[str] = re.compile(
-    r"\ue200(?P<kind>[^\s\ue201\ue202\ue20b]+)"
-    r"(?P<payload>(?:\ue202[^\s\ue200\ue201\ue202\ue20b]*)?)(?=$|\s)"
+    r"\ue200(?P<kind>[^\s\ue201\ue202\ue20b]+?)"
+    r"(?P<payload>(?:\ue202[^\s\ue200\ue201\ue202\ue20b]*?)?)"
+    r"(?=(?:" + _TRAILING_PUNCTUATION + r")?(?:$|\s))"
 )
 ORPHAN_CHATGPT_MARKER_RE: re.Pattern[str] = re.compile(
     r"\ue202[^\ue200\ue201\ue202\ue20b\n]{0,200}[\ue201\ue20b]"

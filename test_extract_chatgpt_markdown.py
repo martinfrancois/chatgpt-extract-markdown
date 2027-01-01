@@ -37,6 +37,7 @@ from extract_chatgpt_markdown import (
     output_file_metadata,
     render_branch_markdown,
     render_part,
+    replace_citation_markers,
     role_label,
     safe_filename_part,
     timestamp_for_filename,
@@ -2059,3 +2060,34 @@ def test_search_ignores_unresolved_marker_and_code_language() -> None:
     assert marker == []
     assert language == []
     assert body == ["code"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("See result \ue200cite\ue202turn0.", "See result ."),
+        ("(see \ue200cite\ue202turn0)", "(see )"),
+        ("**see \ue200cite\ue202turn0**, next", "**see **, next"),
+        ("\ue200cite.", "."),
+        ("\ue200web.run\ue202turn0.", "."),
+        ("\ue200web.run", ""),
+    ],
+)
+def test_truncated_marker_preserves_trailing_punctuation(text: str, expected: str) -> None:
+    # When
+    replaced = replace_citation_markers(text, {})
+
+    # Then
+    assert replaced == expected
+
+
+def test_truncated_marker_kind_excludes_trailing_punctuation() -> None:
+    # Given
+    report = ValidationReport()
+
+    # When
+    validate_private_use_markers("\ue200cite.", Path("synthetic.json"), report, 0, "", "", "")
+
+    # Then
+    assert report.issues == []
+    assert report.marker_kinds == {"cite": 1}
