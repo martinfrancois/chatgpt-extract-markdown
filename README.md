@@ -12,6 +12,7 @@ Extract ChatGPT data-export conversations to Markdown. You can search for conver
 - Creates the output folder if it does not already exist.
 - Supports both `conversations.json` and split `conversations-*.json` export files.
 - Matches against message content, not raw JSON metadata.
+  - Search ignores code language labels and unresolved citation IDs. It matches headings before Markdown heading levels change and skips messages that render empty.
 - Supports exact matching by default and case-insensitive matching with `--ignore-case`.
 - Validates the ChatGPT export format before conversion and fails loudly on unknown content types, marker kinds, reference types, malformed node graphs, or malformed timestamps.
 - Supports `--validate-only` to scan export files without writing Markdown.
