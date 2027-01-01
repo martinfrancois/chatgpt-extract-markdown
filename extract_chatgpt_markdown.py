@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Literal
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 
 OutputMode = Literal["both", "normal", "reasoning"]
@@ -1114,8 +1114,13 @@ def source_markdown_link(source: dict[str, object]) -> str | None:
     if not isinstance(url, str) or not url.strip():
         return None
     clean = clean_url(url.strip())
-    label = source_label(source) or clean
-    return f"[{markdown_escape_link_text(label)}]({clean})"
+    # These characters are fine in a query but would break the Markdown link or form an HTML entity.
+    address, hash_mark, fragment = clean.partition("#")
+    base, separator, query = address.partition("?")
+    safe_query = re.sub(r"[\s()<>\\;]", lambda match: quote(match.group()), query)
+    destination = f"{base}{separator}{safe_query}{hash_mark}{fragment}"
+    label = source_label(source) or destination
+    return f"[{markdown_escape_link_text(label)}]({destination})"
 
 
 def marker_segments(marker: str) -> tuple[str, list[str]] | None:
