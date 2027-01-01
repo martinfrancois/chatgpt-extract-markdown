@@ -48,6 +48,7 @@ from extract_chatgpt_markdown import (
     validation_error_summary,
     validation_summary,
     write_markdown_files,
+    source_markdown_link,
 )
 
 
@@ -1231,6 +1232,41 @@ def test_code_messages_and_marker_cleanup_render_readably() -> None:
 )
 def test_clean_url_preserves_non_tracking_urls(url: str) -> None:
     assert clean_url(url) == url
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("q=a)b", "q=a%29b"),
+        ("q=(a", "q=%28a"),
+        ("q=a b", "q=a%20b"),
+        ("q=<a>", "q=%3Ca%3E"),
+        ("q=C:\\", "q=C:%5C"),
+        ("q=a&copy;", "q=a&copy%3B"),
+        ("path=a/b&flag", "path=a/b&flag"),
+        ("q=x#/orders;id=7", "q=x#/orders;id=7"),
+    ],
+)
+def test_citation_link_survives_raw_query_characters(query: str, expected: str) -> None:
+    # Given
+    source: dict[str, object] = {"title": "Example", "url": f"https://example.com/Page_(x)?{query}"}
+
+    # When
+    link = source_markdown_link(source)
+
+    # Then
+    assert link == f"[Example](https://example.com/Page_(x)?{expected})"
+
+
+def test_citation_without_title_shows_the_encoded_address() -> None:
+    # Given
+    source: dict[str, object] = {"url": "https://example.com/?q=<a>"}
+
+    # When
+    link = source_markdown_link(source)
+
+    # Then
+    assert link == "[https://example.com/?q=%3Ca%3E](https://example.com/?q=%3Ca%3E)"
 
 
 @pytest.mark.parametrize("key", ["utm_source", "UTM_campaign", "srsltid"])
