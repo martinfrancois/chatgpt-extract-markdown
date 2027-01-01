@@ -1069,11 +1069,12 @@ def clean_url(url: str) -> str:
         parsed = urlsplit(url)
     except ValueError:
         return url
-    query = [
-        (key, value)
-        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-        if not is_tracking_query_parameter(key)
-    ]
+    if not parsed.query:
+        return url
+    pairs = parse_qsl(parsed.query, keep_blank_values=True)
+    query = [(key, value) for key, value in pairs if not is_tracking_query_parameter(key)]
+    if len(query) == len(pairs):
+        return url
     return urlunsplit(parsed._replace(query=urlencode(query, doseq=True)))
 
 
