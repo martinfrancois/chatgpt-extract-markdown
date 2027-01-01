@@ -2091,3 +2091,35 @@ def test_truncated_marker_kind_excludes_trailing_punctuation() -> None:
     # Then
     assert report.issues == []
     assert report.marker_kinds == {"cite": 1}
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.com/page", "https://example.com/page"),
+        ("https://example.com/page#section", "https://example.com/page#section"),
+        (
+            "https://example.com/search?path=a/b&mode=foo:bar",
+            "https://example.com/search?path=a/b&mode=foo:bar",
+        ),
+        ("https://example.com/page?flag", "https://example.com/page?flag"),
+        (
+            "https://example.com/search?path=a/b&flag",
+            "https://example.com/search?path=a/b&flag",
+        ),
+        (
+            "https://example.com/page?utm_source=chatgpt.com&srsltid=abc&a=1",
+            "https://example.com/page?a=1",
+        ),
+        (
+            "https://example.com/page?utm_medium=referral",
+            "https://example.com/page",
+        ),
+    ],
+)
+def test_clean_url_preserves_non_tracking_queries_and_strips_tracking(
+    url: str,
+    expected: str,
+) -> None:
+    # When / Then
+    assert clean_url(url) == expected
